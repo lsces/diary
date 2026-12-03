@@ -22,6 +22,10 @@ views; the end time and place are hidden in month view. An optional "Show health
 day tiles over the diary. A multi-day entry shows on each day it covers; an all-day entry is placed in the first
 slot of day view.
 
+Module `mod_upcoming` (Layout > Assign Modules): the next entries from today, for a side column or the front page.
+Parameter `days=14` sets how far ahead (at most 365), the module's row count the most entries (default 10);
+entries already under way stay listed until they end.
+
 ## Plan
 
 1. Read-only list (this step).

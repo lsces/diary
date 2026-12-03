@@ -1,0 +1,1 @@
+<p>Lists the next diary entries. Parameter <code>days=14</code> sets how far ahead to look (default 14, at most 365); the module's row count is the most entries shown (default 10). Entries already under way are listed until they end.</p>
