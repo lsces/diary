@@ -42,7 +42,7 @@ $q = trim( (string)( $_REQUEST['q'] ?? '' ) );
 $fromTs = ( new \DateTimeImmutable( $from.' 00:00:00', $tz ) )->getTimestamp();
 $toTs   = ( new \DateTimeImmutable( $to.' 00:00:00', $tz ) )->modify( '+1 day' )->getTimestamp();
 
-$source = new DiaryDirSource( $gBitSystem->getConfig( 'diary_source_dir', STORAGE_PKG_PATH.'diary/calendar/' ) );
+$source = DiaryDirSource::configured();
 
 $all = $source->all( DIARY_DISPLAY_TZ );
 $entries = [];

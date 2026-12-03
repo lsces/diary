@@ -14,8 +14,21 @@ class DiaryDirSource {
 	/** @var string directory holding the .ics files, with a trailing slash */
 	private string $mDir;
 
+	/** @var array<string,array> parsed entries by default zone, for the life of the request */
+	private array $mCache = [];
+
 	public function __construct( string $pDir ) {
 		$this->mDir = rtrim( $pDir, '/' ).'/';
+	}
+
+	/**
+	 * The source the site is configured for: the `diary_source_dir` config, else STORAGE_PKG_PATH/diary/calendar/.
+	 * Parsed once per request, since the list page and the calendar hook may both ask.
+	 */
+	public static function configured(): self {
+		global $gBitSystem;
+		static $source = null;
+		return $source ??= new self( $gBitSystem->getConfig( 'diary_source_dir', STORAGE_PKG_PATH.'diary/calendar/' ) );
 	}
 
 	public function isAvailable(): bool {
@@ -28,6 +41,9 @@ class DiaryDirSource {
 	 * @return array<int,array<string,mixed>> each as DiaryIcs::parse() returns it, plus 'file' (the file name) and 'mtime'
 	 */
 	public function all( string $pDefaultTz = 'Europe/London' ): array {
+		if( isset( $this->mCache[$pDefaultTz] ) ) {
+			return $this->mCache[$pDefaultTz];
+		}
 		$ret = [];
 		if( !$this->isAvailable() ) {
 			return $ret;
@@ -44,7 +60,7 @@ class DiaryDirSource {
 			}
 		}
 		usort( $ret, fn( $a, $b ) => ( $a['start'] ?? PHP_INT_MAX ) <=> ( $b['start'] ?? PHP_INT_MAX ) );
-		return $ret;
+		return $this->mCache[$pDefaultTz] = $ret;
 	}
 
 	/** The newest file modification time in the directory (when it was last synced), or 0. */

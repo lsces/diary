@@ -15,6 +15,13 @@ database and nothing can be changed. The directory is `STORAGE_PKG_PATH/diary/ca
   an all-day entry is a calendar date and is never shifted into local time).
 - `includes/classes/DiaryDirSource.php` - the directory reader.
 
+Step 2, calendar view: `DiaryEntry` is a virtual content type (the opt-in the Food package's day tiles use):
+the calendar package asks its static `getContentList()` for the entries in the visible range, so nothing is
+stored in the database. `calendar/package_page.php?pkg=diary` shows them in month, week, weekly list and day
+views; the end time and place are hidden in month view. An optional "Show health data" layer puts the health
+day tiles over the diary. A multi-day entry shows on each day it covers; an all-day entry is placed in the first
+slot of day view.
+
 ## Plan
 
 1. Read-only list (this step).
