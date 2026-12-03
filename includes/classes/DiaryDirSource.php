@@ -1,0 +1,58 @@
+<?php
+/**
+ * Reads the diary's entries from a directory of .ics files, one calendar entry per file: the layout of a
+ * Radicale collection on disk, or a copy of one. Read-only. A CalDAV source (talking to Radicale over HTTP)
+ * will sit beside this one with the same all() contract once the write-through step is built.
+ *
+ * @package diary
+ */
+
+namespace Bitweaver\Diary;
+
+class DiaryDirSource {
+
+	/** @var string directory holding the .ics files, with a trailing slash */
+	private string $mDir;
+
+	public function __construct( string $pDir ) {
+		$this->mDir = rtrim( $pDir, '/' ).'/';
+	}
+
+	public function isAvailable(): bool {
+		return is_dir( $this->mDir ) && is_readable( $this->mDir );
+	}
+
+	/**
+	 * Every entry in the directory, oldest start first (entries with no start last).
+	 *
+	 * @return array<int,array<string,mixed>> each as DiaryIcs::parse() returns it, plus 'file' (the file name) and 'mtime'
+	 */
+	public function all( string $pDefaultTz = 'Europe/London' ): array {
+		$ret = [];
+		if( !$this->isAvailable() ) {
+			return $ret;
+		}
+		foreach( glob( $this->mDir.'*.ics' ) ?: [] as $path ) {
+			$text = @file_get_contents( $path );
+			if( $text === false ) {
+				continue;
+			}
+			foreach( DiaryIcs::parse( $text, $pDefaultTz ) as $entry ) {
+				$entry['file']  = basename( $path );
+				$entry['mtime'] = (int)@filemtime( $path );
+				$ret[] = $entry;
+			}
+		}
+		usort( $ret, fn( $a, $b ) => ( $a['start'] ?? PHP_INT_MAX ) <=> ( $b['start'] ?? PHP_INT_MAX ) );
+		return $ret;
+	}
+
+	/** The newest file modification time in the directory (when it was last synced), or 0. */
+	public function lastModified(): int {
+		$newest = 0;
+		foreach( glob( $this->mDir.'*.ics' ) ?: [] as $path ) {
+			$newest = max( $newest, (int)@filemtime( $path ) );
+		}
+		return $newest;
+	}
+}
