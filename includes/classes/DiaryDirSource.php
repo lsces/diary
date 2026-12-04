@@ -9,7 +9,7 @@
 
 namespace Bitweaver\Diary;
 
-class DiaryDirSource {
+class DiaryDirSource implements DiarySource {
 
 	/** @var string directory holding the .ics files, with a trailing slash */
 	private string $mDir;
@@ -22,13 +22,15 @@ class DiaryDirSource {
 	}
 
 	/**
-	 * The source the site is configured for: the `diary_source_dir` config, else STORAGE_PKG_PATH/diary/calendar/.
-	 * Parsed once per request, since the list page and the calendar hook may both ask.
+	 * The source the site is configured for: Radicale over CalDAV when DIARY_CALDAV_PASSWORD is set, else the
+	 * `diary_source_dir` config, else STORAGE_PKG_PATH/diary/calendar/. One object per request, since the list page,
+	 * the calendar hook and the upcoming module may all ask.
 	 */
-	public static function configured(): self {
+	public static function configured(): DiarySource {
 		global $gBitSystem;
 		static $source = null;
-		return $source ??= new self( $gBitSystem->getConfig( 'diary_source_dir', STORAGE_PKG_PATH.'diary/calendar/' ) );
+		return $source ??= DiaryCalDavSource::fromConfig()
+			?? new self( $gBitSystem->getConfig( 'diary_source_dir', STORAGE_PKG_PATH.'diary/calendar/' ) );
 	}
 
 	public function isAvailable(): bool {
