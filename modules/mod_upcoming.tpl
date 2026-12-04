@@ -2,19 +2,18 @@
 {if $gBitSystem->isPackageActive( 'diary' ) && $gBitUser->hasPermission( 'p_diary_view' )}
 	{bitmodule title="$moduleTitle" name="diary_upcoming"}
 		{if $diaryUpcoming}
-			<ul class="diaryupcoming">
+			<table class="table table-condensed diaryupcoming">
 			{foreach from=$diaryUpcoming item=u}
-				<li{if $u.today} class="today"{/if}>
-					<span class="calitem-time">{$u.when|escape}{if $u.time} {$u.time|escape}{/if}</span>
-					<a href="{$u.url|escape}">{$u.title|escape}</a>
-					{if $u.location}<span class="calitem-detail"> {$u.location|escape}</span>{/if}
-				</li>
+				<tr{if $u.today} class="active"{/if}>
+					<td class="text-nowrap"><strong>{$u.when|escape}</strong>{if $u.time}<br />{$u.time|escape}{/if}</td>
+					<td><a href="{$u.url|escape}">{$u.title|escape}</a>{if $u.location}<br /><small class="text-muted">{$u.location|escape}</small>{/if}</td>
+				</tr>
 			{/foreach}
-			</ul>
+			</table>
 		{else}
 			<p>{tr}Nothing coming up.{/tr}</p>
 		{/if}
-		<p><a href="{$smarty.const.CALENDAR_PKG_URL}package_page.php?pkg=diary">{tr}Diary calendar{/tr}</a></p>
+		<p><a href="{$smarty.const.CALENDAR_PKG_URL}package_page.php?pkg=diary&amp;reset=1">{tr}Diary calendar{/tr}</a></p>
 	{/bitmodule}
 {/if}
 {/strip}

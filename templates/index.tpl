@@ -2,7 +2,7 @@
 <div class="display diary">
 	<div class="header">
 		<h1>{tr}Diary{/tr}</h1>
-		<p><a href="{$smarty.const.CALENDAR_PKG_URL}package_page.php?pkg=diary">{tr}Calendar view{/tr}</a></p>
+		<p><a href="{$smarty.const.CALENDAR_PKG_URL}package_page.php?pkg=diary&amp;reset=1">{tr}Calendar view{/tr}</a></p>
 	</div>
 	<div class="body">
 		{if !$available}
