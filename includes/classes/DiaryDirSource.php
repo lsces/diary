@@ -11,6 +11,8 @@ namespace Bitweaver\Diary;
 
 class DiaryDirSource implements DiarySource {
 
+	private static ?DiarySource $mSource = null;
+
 	/** @var string directory holding the .ics files, with a trailing slash */
 	private string $mDir;
 
@@ -28,9 +30,13 @@ class DiaryDirSource implements DiarySource {
 	 */
 	public static function configured(): DiarySource {
 		global $gBitSystem;
-		static $source = null;
-		return $source ??= DiaryCalDavSource::fromConfig()
+		return self::$mSource ??= DiaryCalDavSource::fromConfig()
 			?? new self( $gBitSystem->getConfig( 'diary_source_dir', STORAGE_PKG_PATH.'diary/calendar/' ) );
+	}
+
+	/** Use this source for the rest of the request instead of the configured one (tests point it at a scratch calendar). */
+	public static function useSource( ?DiarySource $pSource ): void {
+		self::$mSource = $pSource;
 	}
 
 	public function isAvailable(): bool {
@@ -63,6 +69,19 @@ class DiaryDirSource implements DiarySource {
 		}
 		usort( $ret, fn( $a, $b ) => ( $a['start'] ?? PHP_INT_MAX ) <=> ( $b['start'] ?? PHP_INT_MAX ) );
 		return $this->mCache[$pDefaultTz] = $ret;
+	}
+
+	public function isWritable(): bool {
+		return false;
+	}
+
+	public function get( string $pUid ): ?array {
+		foreach( $this->all() as $e ) {
+			if( $e['uid'] === $pUid ) {
+				return $e;
+			}
+		}
+		return null;
 	}
 
 	/** The newest file modification time in the directory (when it was last synced), or 0. */

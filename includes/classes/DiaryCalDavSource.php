@@ -101,6 +101,66 @@ class DiaryCalDavSource implements DiarySource {
 		return $this->mData = $data;
 	}
 
+	public function isWritable(): bool {
+		return true;
+	}
+
+	public function get( string $pUid ): ?array {
+		foreach( $this->load()['items'] as $item ) {
+			if( stripos( $item['ics'], $pUid ) === false ) {
+				continue;
+			}
+			foreach( DiaryIcs::parse( $item['ics'] ) as $entry ) {
+				if( $entry['uid'] === $pUid ) {
+					return $entry + [ 'file' => basename( $item['href'] ), 'href' => $item['href'], 'etag' => $item['etag'], 'ics' => $item['ics'], 'mtime' => $this->load()['fetched'] ];
+				}
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Create (no $pExisting: refused if the file name is already taken) or replace (with $pExisting, as returned by
+	 * get(): refused if Radicale's copy has changed since that was read) an entry.
+	 *
+	 * @param  array<string,mixed>|null $pExisting
+	 * @return array{ok:bool,status:int,conflict:bool}
+	 */
+	public function save( ?array $pExisting, string $pUid, string $pIcs ): array {
+		if( $pExisting !== null ) {
+			$url = $this->origin().$pExisting['href'];
+			$cond = 'If-Match: "'.$pExisting['etag'].'"';
+		} else {
+			$url = $this->mUrl.rawurlencode( $pUid ).'.ics';
+			$cond = 'If-None-Match: *';
+		}
+		$r = $this->http( 'PUT', $pIcs, [ 'Content-Type: text/calendar; charset=utf-8', $cond ], $url );
+		return $this->afterWrite( $r['code'], [ 201, 204 ] );
+	}
+
+	/** @param array<string,mixed> $pExisting as returned by get() */
+	public function delete( array $pExisting ): array {
+		$r = $this->http( 'DELETE', '', [ 'If-Match: "'.$pExisting['etag'].'"' ], $this->origin().$pExisting['href'] );
+		return $this->afterWrite( $r['code'], [ 200, 204 ] );
+	}
+
+	/** @return array{ok:bool,status:int,conflict:bool} */
+	private function afterWrite( int $pCode, array $pGood ): array {
+		$ok = in_array( $pCode, $pGood, true );
+		if( $ok ) {
+			@unlink( $this->mCacheFile );     // the collection has changed: next read fetches it again
+			$this->mData = null;
+			$this->mParsed = [];
+		}
+		return [ 'ok' => $ok, 'status' => $pCode, 'conflict' => in_array( $pCode, [ 409, 412 ], true ) ];
+	}
+
+	/** scheme and host of the server, so an entry's /path href can be requested */
+	private function origin(): string {
+		$u = parse_url( $this->mUrl );
+		return $u['scheme'].'://'.$u['host'].( isset( $u['port'] ) ? ':'.$u['port'] : '' );
+	}
+
 	private function fetchCtag(): ?string {
 		$body = $this->request( 'PROPFIND', self::CTAG_XML, [ 'Depth: 0' ] );
 		if( $body === null || !preg_match( '#<(?:\w+:)?getctag[^>]*>([^<]+)<#', $body, $m ) ) {
@@ -132,11 +192,17 @@ class DiaryCalDavSource implements DiarySource {
 	}
 
 	private function request( string $pMethod, string $pXml, array $pHeaders ): ?string {
-		$ch = curl_init( $this->mUrl );
+		$r = $this->http( $pMethod, $pXml, array_merge( [ 'Content-Type: application/xml; charset=utf-8' ], $pHeaders ) );
+		return $r['code'] === 207 ? $r['body'] : null;
+	}
+
+	/** @return array{code:int,body:string} */
+	private function http( string $pMethod, string $pBody, array $pHeaders, ?string $pUrl = null ): array {
+		$ch = curl_init( $pUrl ?? $this->mUrl );
 		curl_setopt_array( $ch, [
 			CURLOPT_CUSTOMREQUEST  => $pMethod,
-			CURLOPT_POSTFIELDS     => $pXml,
-			CURLOPT_HTTPHEADER     => array_merge( [ 'Content-Type: application/xml; charset=utf-8' ], $pHeaders ),
+			CURLOPT_POSTFIELDS     => $pBody,
+			CURLOPT_HTTPHEADER     => $pHeaders,
 			CURLOPT_USERPWD        => $this->mUser.':'.$this->mPassword,
 			CURLOPT_HTTPAUTH       => CURLAUTH_BASIC,
 			CURLOPT_RETURNTRANSFER => true,
@@ -145,7 +211,6 @@ class DiaryCalDavSource implements DiarySource {
 			CURLOPT_PROTOCOLS      => CURLPROTO_HTTPS | CURLPROTO_HTTP,
 		] );
 		$body = curl_exec( $ch );
-		$code = (int)curl_getinfo( $ch, CURLINFO_RESPONSE_CODE );
-		return ( $body !== false && $code === 207 ) ? (string)$body : null;
+		return [ 'code' => $body === false ? 0 : (int)curl_getinfo( $ch, CURLINFO_RESPONSE_CODE ), 'body' => $body === false ? '' : (string)$body ];
 	}
 }

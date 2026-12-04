@@ -16,7 +16,7 @@ use Bitweaver\KernelTools;
 
 require_once '../kernel/includes/setup_inc.php';
 
-global $gBitSystem, $gBitSmarty;
+global $gBitSystem, $gBitSmarty, $gBitUser;
 
 $gBitSystem->verifyPackage( 'diary' );
 $gBitSystem->verifyPermission( 'p_diary_view' );
@@ -83,6 +83,7 @@ $gBitSmarty->assign( 'from',       $from );
 $gBitSmarty->assign( 'to',         $to );
 $gBitSmarty->assign( 'q',          $q );
 $gBitSmarty->assign( 'available',  $source->isAvailable() );
+$gBitSmarty->assign( 'canAdd',     $source->isWritable() && $gBitUser->hasPermission( 'p_diary_update' ) );
 $gBitSmarty->assign( 'lastSync',   $source->lastModified() );
 $gBitSmarty->assign( 'todayTs',    $today->getTimestamp() );
 

@@ -62,7 +62,7 @@ if( $gBitSystem->isPackageActive( 'diary' ) && $gBitUser->hasPermission( 'p_diar
 			'time'     => $time,
 			'title'    => $e['summary'] !== '' ? $e['summary'] : 'Untitled',
 			'location' => $e['location'],
-			'url'      => DIARY_PKG_URL.'index.php?from='.$iso.'&to='.$iso,
+			'url'      => $e['uid'] !== '' ? DIARY_PKG_URL.'view.php?uid='.rawurlencode( $e['uid'] ) : DIARY_PKG_URL.'index.php?from='.$iso.'&to='.$iso,
 			'today'    => $iso === $today->format( 'Y-m-d' ),
 		];
 	}

@@ -5,33 +5,19 @@ Events and tasks for a bitweaver site, with a Radicale (CalDAV) server as the ma
 
 ## State
 
-Step 1, read-only: `index.php` lists the entries in a directory of `.ics` files (the layout of a Radicale
-collection on disk, or a copy of one) for a From/To window, with a text search. Nothing is stored in the
-database and nothing can be changed. The directory is `STORAGE_PKG_PATH/diary/calendar/` unless the
-`diary_source_dir` config says otherwise.
+Reads and edits a Radicale (CalDAV) calendar; Radicale stays the master and nothing about an event is stored in the
+database. See `MANUAL.md` for use and `DEVELOPER.md` for the design and the grid of calendar elements handled.
 
-- `includes/classes/DiaryIcs.php` - a small RFC 5545 reader: VEVENT and VTODO to arrays, times as UTC epoch
-  seconds (a TZID is resolved against its IANA zone, `Z` is UTC, a floating time takes the default zone,
-  an all-day entry is a calendar date and is never shifted into local time).
-- `includes/classes/DiaryDirSource.php` - the directory reader.
-
-Step 2, calendar view: `DiaryEntry` is a virtual content type (the opt-in the Food package's day tiles use):
-the calendar package asks its static `getContentList()` for the entries in the visible range, so nothing is
-stored in the database. `calendar/package_page.php?pkg=diary` shows them in month, week, weekly list and day
-views; the end time and place are hidden in month view. An optional "Show health data" layer puts the health
-day tiles over the diary. A multi-day entry shows on each day it covers; an all-day entry is placed in the first
-slot of day view.
-
-Module `mod_upcoming` (Layout > Assign Modules): the next entries from today, for a side column or the front page.
-Parameter `days=14` sets how far ahead (at most 365), the module's row count the most entries (default 10);
-entries already under way stay listed until they end.
+- List with a From/To window and search (`index.php`), one entry (`view.php`), add / edit / duplicate / delete with a
+  conditional update so a change made elsewhere is never overwritten (`edit.php`).
+- Calendar views (month, week, week list, day) through the calendar package's virtual-content-type hook, with an
+  optional health layer; an "Upcoming" module for a side column or front page.
+- Source: Radicale over CalDAV (`DIARY_CALDAV_URL`/`_USER`/`_PASSWORD` in the site config) or, without a password, a
+  read-only directory of `.ics` files.
 
 ## Plan
 
-1. Read-only list (this step).
-2. A CalDAV source beside the directory one, then add / edit / delete written through to Radicale first
-   (conditional update on the entry's version tag), then a local liberty copy.
-3. Events and tasks as liberty content with xref items - no tables of their own: WHEN (start and end as UTC,
-   the zone name, all-day), ICS (the original text, UID and version tag, so an edit patches the entry and keeps
-   the alarms and extras other clients write), WHERE and WITH (links to contacts), ALARM, NOTE.
-4. Calendar display through the calendar package's existing day-cell hook; repeats; tasks (VTODO).
+1. Extras linked to an entry (contacts, mapper places), written into the entry's own `ATTENDEE`, `LOCATION`, `GEO` and
+   `URL` where other applications can show them, with a liberty object only for what iCalendar cannot hold.
+2. Repeating entries.
+3. Tasks (`VTODO`).

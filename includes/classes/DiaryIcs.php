@@ -45,6 +45,10 @@ class DiaryIcs {
 			}
 			if( $name === 'END' ) {
 				$closed = array_pop( $stack );
+				if( $cur !== null && $closed === 'VALARM' && count( $stack ) === 2 ) {
+					$cur['alarmList'][] = self::alarmFromProps( $cur['alarmProps'] ?? [] );
+					unset( $cur['alarmProps'] );
+				}
 				if( $cur !== null && $closed === $cur['type'] && count( $stack ) === 1 ) {
 					$ret[] = self::build( $cur, $pDefaultTz );
 					$cur = null;
@@ -54,6 +58,8 @@ class DiaryIcs {
 			// Only the properties of the component itself, not those nested in a VALARM inside it.
 			if( $cur !== null && count( $stack ) === 2 && !isset( $cur['props'][$name] ) ) {
 				$cur['props'][$name] = [ 'params' => $params, 'value' => $value ];
+			} elseif( $cur !== null && count( $stack ) === 3 && end( $stack ) === 'VALARM' && !isset( $cur['alarmProps'][$name] ) ) {
+				$cur['alarmProps'][$name] = [ 'params' => $params, 'value' => $value ];
 			}
 		}
 		return $ret;
@@ -76,7 +82,7 @@ class DiaryIcs {
 	 *
 	 * @return array{0:string,1:array<string,string>,2:string}
 	 */
-	private static function splitLine( string $pLine ): array {
+	public static function splitLine( string $pLine ): array {
 		$inQuote = false;
 		$colon = null;
 		$len = strlen( $pLine );
@@ -146,6 +152,7 @@ class DiaryIcs {
 			'tzid'        => $start['tzid'] ?? '',
 			'tz_unknown'  => (bool)( $start['tz_unknown'] ?? false ),
 			'alarms'      => $pCur['alarms'],
+			'alarm_list'  => $pCur['alarmList'] ?? [],
 		];
 	}
 
@@ -183,8 +190,40 @@ class DiaryIcs {
 		return $dt ? [ 'ts' => $dt->getTimestamp(), 'allday' => false, 'tzid' => $tzid !== '' ? $tzid : $pDefaultTz, 'tz_unknown' => $unknown ] : null;
 	}
 
+	/**
+	 * Whether an entry's text is a single plain event the form can safely rewrite: one VEVENT, no repeat rule, extra
+	 * dates, or exception marker. Anything else is viewed here and edited in the calendar application.
+	 */
+	public static function isSimple( string $pIcs ): bool {
+		$text = implode( "\n", self::unfold( $pIcs ) );
+		// only inside the event itself: a VTIMEZONE block carries its own RRULE lines
+		if( preg_match_all( '/^BEGIN:VEVENT\s*$(.*?)^END:VEVENT\s*$/msi', $text, $m ) !== 1 ) {
+			return false;
+		}
+		return !preg_match( '/^(RRULE|RDATE|EXDATE|RECURRENCE-ID)[;:]/mi', $m[1][0] );
+	}
+
+	/**
+	 * One VALARM's properties to [ 'trigger', 'action', 'minutes' ]. 'minutes' is how long before the start it fires when
+	 * that is a plain display alert "N minutes/hours/days/weeks before the start" with no repeat (what a form can show and rebuild), else null (an
+	 * absolute time, relative to the end, or after the start): such an alarm is shown as its raw trigger and kept as it is.
+	 *
+	 * @param  array<string,array{params:array<string,string>,value:string}> $pProps
+	 * @return array{trigger:string,action:string,minutes:int|null}
+	 */
+	public static function alarmFromProps( array $pProps ): array {
+		$trigger = trim( $pProps['TRIGGER']['value'] ?? '' );
+		$params  = $pProps['TRIGGER']['params'] ?? [];
+		$action  = strtoupper( trim( $pProps['ACTION']['value'] ?? '' ) );
+		$minutes = null;
+		if( ( $params['VALUE'] ?? 'DURATION' ) === 'DURATION' && strtoupper( $params['RELATED'] ?? 'START' ) === 'START' && $action === 'DISPLAY' && !isset( $pProps['REPEAT'] ) && ( $secs = self::duration( $trigger ) ) !== null && $secs <= 0 && $secs % 60 === 0 ) {
+			$minutes = intdiv( -$secs, 60 );
+		}
+		return [ 'trigger' => $trigger, 'action' => $action, 'minutes' => $minutes ];
+	}
+
 	/** An iCalendar DURATION (P1D, PT1H30M, P1W) in seconds, or null if it does not read. */
-	private static function duration( string $pValue ): ?int {
+	public static function duration( string $pValue ): ?int {
 		if( !preg_match( '/^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/', trim( $pValue ), $m ) ) {
 			return null;
 		}

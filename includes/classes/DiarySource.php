@@ -17,6 +17,12 @@ interface DiarySource {
 	 */
 	public function all( string $pDefaultTz = 'Europe/London' ): array;
 
+	/** Whether entries can be added, changed and deleted through this source. */
+	public function isWritable(): bool;
+
+	/** One entry by its iCalendar UID, or null. Entries from a writable source also carry 'ics' (their current text), 'href' and 'etag'. */
+	public function get( string $pUid ): ?array;
+
 	/** When the data was last read from the master (or the newest file time), or 0. */
 	public function lastModified(): int;
 }

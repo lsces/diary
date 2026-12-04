@@ -114,7 +114,7 @@ class DiaryEntry {
 		}
 
 		$iso = gmdate( 'Y-m-d', $pDay );
-		$url = DIARY_PKG_URL.'index.php?from='.$iso.'&to='.$iso;
+		$url = $e['uid'] !== '' ? DIARY_PKG_URL.'view.php?uid='.rawurlencode( $e['uid'] ) : DIARY_PKG_URL.'index.php?from='.$iso.'&to='.$iso;
 		$title = $e['summary'] !== '' ? $e['summary'] : KernelTools::tra( 'Untitled' );
 
 		$time = '';
