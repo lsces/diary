@@ -106,4 +106,4 @@ lets a throwaway page point the page code at that scratch collection.
 
 A local liberty object per entry holding only what iCalendar cannot (contact and mapper links), keyed by UID and written
 into `ATTENDEE`, `LOCATION`, `GEO` and `URL` where the phone can show them; repeats; tasks (`VTODO`) with their own
-calendar and edit page; dates before 1970 in the Isle of Man zone.
+calendar and edit page; dates before 1970 in a zone with daylight saving.
